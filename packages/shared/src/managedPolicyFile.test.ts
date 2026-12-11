@@ -12,6 +12,7 @@ import * as HostProcess from "./HostProcess.ts";
 import {
   MACOS_MANAGED_PREFERENCES_PATH,
   managedPolicyPath,
+  offlineOnly,
   readManagedPolicy,
   type RegistryKey,
   WINDOWS_POLICY_KEY,
@@ -114,6 +115,33 @@ const read = (
     }),
     Effect.provide(machine(files, commands, registry)),
   );
+
+describe("offlineOnly", () => {
+  it("turns remote access off with no policy and over a policy that allows it", () => {
+    const off = {
+      clients: ["desktop", "local-browser"],
+      connect: false,
+      previewTunnel: false,
+    } as const;
+    assert.deepStrictEqual(offlineOnly(undefined).limits, off);
+    assert.deepStrictEqual(
+      offlineOnly({
+        schemaVersion: 1,
+        organization: "Example Corp",
+        limits: { clients: ["remote"], connect: true, previewTunnel: true, telemetry: false },
+      }),
+      { schemaVersion: 1, organization: "Example Corp", limits: { ...off, telemetry: false } },
+    );
+    assert.deepStrictEqual(
+      offlineOnly({
+        schemaVersion: 1,
+        organization: "Example Corp",
+        limits: { clients: ["desktop", "remote"] },
+      }).limits,
+      { ...off, clients: ["desktop"] },
+    );
+  });
+});
 
 describe("readManagedPolicy", () => {
   it.effect("reads a macOS configuration profile, and refuses one beside a policy file", () =>

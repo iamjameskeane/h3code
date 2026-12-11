@@ -602,3 +602,26 @@ export const readManagedPolicy = Effect.fn("readManagedPolicy")(function* (
   }
   return platformPolicy ?? (file === undefined ? undefined : { source: filePath, document: file });
 });
+
+const LOCAL_CLIENTS = ["desktop", "local-browser"] as const;
+
+/**
+ * h3code: this fork never accepts a client off this machine. Laid over whatever policy is
+ * deployed, and over none, so no setting, flag or missing file turns remote access back on.
+ */
+export function offlineOnly(document: ManagedPolicyDocument | undefined): ManagedPolicyDocument {
+  const [first, ...rest] = (document?.limits?.clients ?? LOCAL_CLIENTS).filter(
+    (client) => client !== "remote",
+  );
+  return {
+    schemaVersion: 1,
+    organization: "h3code offline-only build",
+    ...document,
+    limits: {
+      ...document?.limits,
+      clients: first === undefined ? LOCAL_CLIENTS : [first, ...rest],
+      connect: false,
+      previewTunnel: false,
+    },
+  };
+}
